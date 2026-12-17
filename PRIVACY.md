@@ -34,9 +34,11 @@ TubeSummary 採用「**零後端、零遙測、本機優先**」設計：
 
 TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發者伺服器回傳資料。對外網路請求僅限以下六種明確情境：
 
+0. **預設：裝置端 Chrome 內建 AI**：擴充功能開箱即用，預設使用 Chrome 內建的裝置端模型，摘要在你的裝置上產生，不送出任何網路請求、不需 API Key；以下其他供應商皆為選用自帶金鑰（BYOK）。
+
 1. **使用者自選的 AI 供應商 API（支援 8 家，直接連線零中繼）**
    - **支援供應商**：
-     - **MiniMax（預設）**：`https://api.minimax.io/*`（國際版）、`https://api.minimaxi.com/*`（中國大陸版）或 `https://api.minimax.chat/*`（舊版端點）。
+     - **MiniMax（選用）**：`https://api.minimax.io/*`（國際版）、`https://api.minimaxi.com/*`（中國大陸版）或 `https://api.minimax.chat/*`（舊版端點）。
      - **OpenAI**：`https://api.openai.com/v1/chat/completions`
      - **Google Gemini**：`https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`
      - **OpenRouter**：`https://openrouter.ai/api/v1/chat/completions`
@@ -81,7 +83,7 @@ TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發
 | `identity` | **僅用於 OpenRouter 官方 OAuth 2.0 PKCE 登入**（`chrome.identity.launchWebAuthFlow` 與 `getRedirectURL`）。僅在使用者主動點擊「登入 OpenRouter」時觸發，全程零 Client Secret、零開發者後端，讓使用者不必手動複製貼上 API Key 即可取得自己可隨時撤銷的金鑰。絕不讀取使用者 Google 帳號資訊。 |
 | `contextMenus` | **零安裝警告權限**。僅在 YouTube 連結、YouTube 觀看頁與擴充功能圖示上提供右鍵選單（「加入 Grid View」、「加入並開啟 Grid View」、「把目前影片加入 Grid View」、「開啟 TubeSummary Grid View」），點擊後僅將影片 ID 寫入本機 `chrome.storage.local` 的 `gridWall` 鍵或開啟／聚焦本機 Grid View 分頁；**零外部網路請求、零瀏覽紀錄追蹤**。另透過 `manifest.json` 的 `commands` 宣告本機全域快捷鍵 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> 供快速開啟／聚焦 Grid View。 |
 | `declarativeNetRequestWithHostAccess` | **僅套用於本擴充功能自身發起**（`initiatorDomains: [chrome.runtime.id]`）前往 `youtube.com` 的 `sub_frame` 內嵌請求，透過 `modifyHeaders`（`set`）將 `Referer` 設為 `https://<extension-id>.tubesummary.local/`，以解決 Chrome 擴充功能頁面內嵌 YouTube 播放器時會觸發的錯誤 152／153。此規則嚴格限定於本擴充功能網域，**不影響使用者瀏覽的任何其他網站**。 |
-| `host_permissions`：<br>• `https://www.youtube.com/*`<br>• `https://api.minimax.io/*`<br>• `https://api.minimaxi.com/*`<br>• `https://api.minimax.chat/*` | • `www.youtube.com`：在 YouTube 頁面注入摘要面板、同源讀取影片字幕／章節／留言、偵測 Grid View `/embed/` 播放狀態與提供觀看頁加入按鈕。<br>• 三個 MiniMax 官方 API 網域：作為預設供應商，依使用者自選區域直接從 Service Worker 呼叫 MiniMax 語言模型與語音辨識 API，不經任何中繼伺服器。 |
+| `host_permissions`：<br>• `https://www.youtube.com/*`<br>• `https://api.minimax.io/*`<br>• `https://api.minimaxi.com/*`<br>• `https://api.minimax.chat/*` | • `www.youtube.com`：在 YouTube 頁面注入摘要面板、同源讀取影片字幕／章節／留言、偵測 Grid View `/embed/` 播放狀態與提供觀看頁加入按鈕。<br>• 三個 MiniMax 官方 API 網域：僅在使用者自行選用 MiniMax 時，依使用者自選區域直接從 Service Worker 呼叫 MiniMax 語言模型與語音辨識 API，不經任何中繼伺服器。 |
 | `optional_host_permissions`：<br>• `https://*/*`<br>• `http://localhost/*`<br>• `http://127.0.0.1/*` | **預設不授權任何網站**。僅當使用者於設定頁選擇非 MiniMax 的 AI／ASR 供應商（如 OpenAI、Google Gemini、OpenRouter、Anthropic Claude、DeepSeek、Groq、本機 Ollama）或填寫自訂 Webhook 網址並執行儲存／測試／登入／傳送時，才透過使用者手勢針對**該單一目標網域（`parsed.origin + '/*'`）**呼叫 `chrome.permissions.request` 請求最小範圍授權。 |
 
 ---
@@ -106,7 +108,8 @@ TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發
 - **No Remote Code & Local-Only 4-Locale UI i18n**: Built with pure native JavaScript under Manifest V3. Zero remote scripts, zero `eval` / `new Function`, and all UI DOM nodes are constructed strictly with `textContent` / `createElement` (never `innerHTML`). All 4 UI language catalogs (`zh_TW`, `zh_CN`, `en`, `ja`) are packaged locally inside `_locales/` with zero external i18n network calls.
 - **Local-Only Storage & Zero Telemetry**: TubeSummary has **no developer backend, no user accounts, no analytics, and no ads**. Settings (including UI language preference and user-provided provider API keys) are stored in `chrome.storage.sync`; summary caches (7-day default TTL, pinned items exempt), manually triggered ASR transcripts (`asr:*`, max 30 LRU), usage/cost stats (`stats`, incl. per-provider ASR tracking), and Grid View playlists/presets (`gridWall`) are stored solely in `chrome.storage.local` within the 10 MB quota.
 - **User-Initiated Data Transmission (Direct Browser-to-Provider Only)**:
-  - **Multi-Provider BYOK AI (8 Providers)**: MiniMax (default: `api.minimax.io` / `api.minimaxi.com` / `api.minimax.chat`), OpenAI, Google Gemini, OpenRouter, Anthropic Claude, DeepSeek, Groq, and Custom OpenAI-compatible endpoints (including local Ollama on `http://localhost` / `http://127.0.0.1`). Only video metadata, captions/chapters/hotspots, top public comments (when enabled), and user Q&A prompts are sent directly to the user-selected provider. No non-YouTube browsing history or PII is ever collected or transmitted. When zero-API fallback is enabled, videos without captions/chapters trigger zero API requests.
+  - **Default: On-Device Chrome Built-in AI**: The extension works out of the box with the on-device Chrome Built-in AI; no network request or API key is needed. All other providers below are optional BYOK.
+  - **Multi-Provider BYOK AI (8 Providers)**: MiniMax (optional BYOK: `api.minimax.io` / `api.minimaxi.com` / `api.minimax.chat`), OpenAI, Google Gemini, OpenRouter, Anthropic Claude, DeepSeek, Groq, and Custom OpenAI-compatible endpoints (including local Ollama on `http://localhost` / `http://127.0.0.1`). Only video metadata, captions/chapters/hotspots, top public comments (when enabled), and user Q&A prompts are sent directly to the user-selected provider. No non-YouTube browsing history or PII is ever collected or transmitted. When zero-API fallback is enabled, videos without captions/chapters trigger zero API requests.
   - **OpenRouter OAuth 2.0 PKCE (`identity` permission)**: Strictly used for `chrome.identity.launchWebAuthFlow` when the user explicitly clicks "Sign in with OpenRouter". Implements S256 PKCE directly between the extension and OpenRouter (`openrouter.ai`) with zero client secrets and zero developer backend; produces a user-controlled, revocable API key saved locally. Does not read Google account identity.
   - **Multi-Provider Audio Transcription (ASR, Manual Click Only)**: Only when the user clicks "Audio Transcription" on a watch page are 16 kHz WAV audio chunks sent directly to the user-selected ASR backend (MiniMax `asr-1.0`, OpenAI Whisper `whisper-1`, or Groq Whisper `whisper-large-v3-turbo`).
   - **Zero-API-Key Web AI Bridge**: Builds the transcript + summary prompt locally with zero LLM API calls, copies it to the clipboard, and opens ChatGPT / Claude / Gemini in a new tab (passing short prompts via standard `?q=` query param where supported, and never injecting scripts or reading cookies from third-party AI websites).
