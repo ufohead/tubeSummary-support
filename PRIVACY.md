@@ -1,7 +1,7 @@
 # TubeSummary 隱私權政策（Privacy Policy）
 
 **最後更新日期**：2026-12  
-**適用範圍**：TubeSummary — YouTube 影片懸停摘要（Chrome Extension, Manifest V3，v2.3.0+）
+**適用範圍**：TubeSummary — YouTube 影片懸停摘要（Chrome Extension, Manifest V3，v2.5.0+）
 
 ---
 
@@ -24,7 +24,7 @@ TubeSummary 採用「**零後端、零遙測、本機優先**」設計：
 | `chrome.storage.local` | 影片摘要快取（`cache:*` 精簡版、`cache:d:*` 完整版、`cache:cm:*` 留言摘要） | 避免重複呼叫 API；預設保留 **7 天**，到期自動清理（使用者手動「釘選收藏」之摘要豁免過期清理）。 |
 | `chrome.storage.local` | 音軌轉錄逐字稿（`asr:*`） | 僅在使用者手動觸發「音軌轉錄」後儲存，供摘要與逐字稿檢視使用；最多保留 **30 筆**，超過時依最近最少使用（LRU）原則自動淘汰。 |
 | `chrome.storage.local` | 用量與估算成本統計（`stats`） | 記錄本機 API 呼叫次數、token 數量、分模型用量與各供應商音軌轉錄時數（`asrByProvider`），僅用於設定頁儀表板與每日呼叫上限護欄。 |
-| `chrome.storage.local` | Grid View 播放狀態（`gridWall`） | 儲存多格播放影片清單、使用者自建預設群組、版面設定與第二螢幕視窗位置記憶。 |
+| `chrome.storage.local` | Grid View 播放狀態（`gridWall`）、追蹤頻道（`followedChannels`）與 GitHub 同步設定（`githubSyncToken` 等） | 儲存多格播放影片清單、使用者自建預設群組、版面設定與第二螢幕視窗位置記憶；追蹤頻道清單僅儲存公開頻道 ID 與名稱；若使用者啟用 GitHub Secret Gist 同步，其個人存取權杖（PAT）僅存於本機 `chrome.storage.local`，絕不寫入日誌或傳送至任何非 `api.github.com` 網域。 |
 
 > **本機容量控管**：`chrome.storage.local` 全部快取與資料均受本機空間治理機制控制，確保維持在 Chrome 擴充功能預設的 **10 MB** 限額內（超過門檻時自動依 LRU 淘汰非釘選快取）。
 
@@ -32,7 +32,7 @@ TubeSummary 採用「**零後端、零遙測、本機優先**」設計：
 
 ## 3. 資料何時對外傳送（僅限使用者主動觸發或已開啟的功能）
 
-TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發者伺服器回傳資料。對外網路請求僅限以下六種明確情境：
+TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發者伺服器回傳資料。全新安裝時僅會於本機開啟一次內建歡迎頁（`welcome.html`，`reason === 'install'`，零網路請求）。對外網路請求僅限以下七種明確情境：
 
 0. **預設：裝置端 Chrome 內建 AI**：擴充功能開箱即用，預設使用 Chrome 內建的裝置端模型，摘要在你的裝置上產生，不送出任何網路請求、不需 API Key；以下其他供應商皆為選用自帶金鑰（BYOK）。
 
@@ -66,12 +66,17 @@ TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發
    - **嚴格零越權**：完全**不呼叫**任何 LLM API、**不讀取**第三方網站 Cookie 或登入憑證、亦**不對** ChatGPT／Claude／Gemini 頁面注入任何內容腳本或 DOM 操作。
 
 5. **YouTube（`https://www.youtube.com/*`）**
-   - 僅在使用者瀏覽 YouTube 時，透過同源請求讀取影片字幕（`youtubei/v1/get_panel` 與備援路徑）、章節資訊與公開留言。
+   - 僅在使用者瀏覽 YouTube 或主動整理／刷新追蹤頻道與播放清單時，透過同源請求讀取影片字幕（`youtubei/v1/get_panel` 與備援路徑）、章節資訊、公開留言、公開頻道 RSS 動態（`https://www.youtube.com/feeds/videos.xml`，免 YouTube API Key）以及公開播放清單頁面（`/playlist?list=`，供匯入 Grid View）。
    - **僅限讀取**：不修改使用者的 YouTube 帳號設定、訂閱、按讚、播放紀錄或留言內容。
 
-6. **使用者自訂 Webhook 與 Grid View**
+6. **使用者自訂 Webhook、本機筆記匯入（`obsidian://`）與 Grid View**
    - **使用者自訂 Webhook（選用）**：僅在使用者明確填入 `webhookUrl`、經由 Chrome 動態權限視窗授權該目標網域（`chrome.permissions.request`），並主動點擊傳送時，才以 HTTP POST 傳送該份 Markdown 摘要／訂閱 Digest。
+   - **Obsidian 本機一鍵匯入（選用）**：透過作業系統本機 `obsidian://` URI 協定將 Markdown 與 YAML frontmatter 傳遞至使用者本機已安裝的 Obsidian 應用程式，**零網路請求、零額外權限**。
    - **Grid View 多格播放（與 AI 摘要完全解耦）**：僅使用 YouTube 官方內嵌播放器（`https://www.youtube.com/embed/*`），**完全不呼叫任何 AI API**，不傳送觀看清單或群組資料至外部伺服器。
+
+7. **GitHub Secret Gist 加密雲端雙向同步（選用，僅在使用者主動點擊上傳／拉取時）**
+   - 預設不授權任何 GitHub 權限。僅當使用者於設定頁主動設定 GitHub Personal Access Token（`gist` 範圍）並點擊「上傳」或「拉取」時，才透過使用者手勢請求單一網域權限 `https://api.github.com/*`，直接與使用者自己的 GitHub 私有（Secret）Gist 進行備份上傳或合併拉取。
+   - 支援選用 **AES-256-GCM 端對端加密**（`.tsbackup`／加密同步包），在資料離開瀏覽器前於本機以使用者自訂密碼加密；**API Key 絕不以明文傳送**；GitHub Token 僅存於本機 `chrome.storage.local` 且絕不輸出至主控台或錯誤日誌。
 
 ---
 
@@ -84,7 +89,7 @@ TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發
 | `contextMenus` | **零安裝警告權限**。僅在 YouTube 連結、YouTube 觀看頁與擴充功能圖示上提供右鍵選單（「加入 Grid View」、「加入並開啟 Grid View」、「把目前影片加入 Grid View」、「開啟 TubeSummary Grid View」），點擊後僅將影片 ID 寫入本機 `chrome.storage.local` 的 `gridWall` 鍵或開啟／聚焦本機 Grid View 分頁；**零外部網路請求、零瀏覽紀錄追蹤**。另透過 `manifest.json` 的 `commands` 宣告本機全域快捷鍵 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> 供快速開啟／聚焦 Grid View。 |
 | `declarativeNetRequestWithHostAccess` | **僅套用於本擴充功能自身發起**（`initiatorDomains: [chrome.runtime.id]`）前往 `youtube.com` 的 `sub_frame` 內嵌請求，透過 `modifyHeaders`（`set`）將 `Referer` 設為 `https://<extension-id>.tubesummary.local/`，以解決 Chrome 擴充功能頁面內嵌 YouTube 播放器時會觸發的錯誤 152／153。此規則嚴格限定於本擴充功能網域，**不影響使用者瀏覽的任何其他網站**。 |
 | `host_permissions`：<br>• `https://www.youtube.com/*`<br>• `https://api.minimax.io/*`<br>• `https://api.minimaxi.com/*`<br>• `https://api.minimax.chat/*` | • `www.youtube.com`：在 YouTube 頁面注入摘要面板、同源讀取影片字幕／章節／留言、偵測 Grid View `/embed/` 播放狀態與提供觀看頁加入按鈕。<br>• 三個 MiniMax 官方 API 網域：僅在使用者自行選用 MiniMax 時，依使用者自選區域直接從 Service Worker 呼叫 MiniMax 語言模型與語音辨識 API，不經任何中繼伺服器。 |
-| `optional_host_permissions`：<br>• `https://*/*`<br>• `http://localhost/*`<br>• `http://127.0.0.1/*` | **預設不授權任何網站**。僅當使用者於設定頁選擇非 MiniMax 的 AI／ASR 供應商（如 OpenAI、Google Gemini、OpenRouter、Anthropic Claude、DeepSeek、Groq、本機 Ollama）或填寫自訂 Webhook 網址並執行儲存／測試／登入／傳送時，才透過使用者手勢針對**該單一目標網域（`parsed.origin + '/*'`）**呼叫 `chrome.permissions.request` 請求最小範圍授權。 |
+| `optional_host_permissions`：<br>• `https://*/*`<br>• `http://localhost/*`<br>• `http://127.0.0.1/*` | **預設不授權任何網站**。僅當使用者於設定頁選擇非 MiniMax 的 AI／ASR 供應商（如 OpenAI、Google Gemini、OpenRouter、Anthropic Claude、DeepSeek、Groq、本機 Ollama）、填寫自訂 Webhook 網址，或啟用 GitHub Secret Gist 同步（`https://api.github.com/*`）並執行儲存／測試／登入／傳送／上傳／拉取時，才透過使用者手勢針對**該單一目標網域（`parsed.origin + '/*'`）**呼叫 `chrome.permissions.request` 請求最小範圍授權。 |
 
 ---
 
@@ -113,9 +118,10 @@ TubeSummary **不會**在背景蒐集瀏覽紀錄，亦**不會**向任何開發
   - **OpenRouter OAuth 2.0 PKCE (`identity` permission)**: Strictly used for `chrome.identity.launchWebAuthFlow` when the user explicitly clicks "Sign in with OpenRouter". Implements S256 PKCE directly between the extension and OpenRouter (`openrouter.ai`) with zero client secrets and zero developer backend; produces a user-controlled, revocable API key saved locally. Does not read Google account identity.
   - **Multi-Provider Audio Transcription (ASR, Manual Click Only)**: Only when the user clicks "Audio Transcription" on a watch page are 16 kHz WAV audio chunks sent directly to the user-selected ASR backend (MiniMax `asr-1.0`, OpenAI Whisper `whisper-1`, or Groq Whisper `whisper-large-v3-turbo`).
   - **Zero-API-Key Web AI Bridge**: Builds the transcript + summary prompt locally with zero LLM API calls, copies it to the clipboard, and opens ChatGPT / Claude / Gemini in a new tab (passing short prompts via standard `?q=` query param where supported, and never injecting scripts or reading cookies from third-party AI websites).
-  - **YouTube (`www.youtube.com`)**: Read-only same-origin fetches for captions (`get_panel` and fallbacks), chapters, and public comments while browsing YouTube.
-  - **Optional Single-Origin Host Permissions (`optional_host_permissions`: `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`)**: Zero third-party or localhost origins are granted by default. Only when a user selects a non-MiniMax AI/ASR provider, configures a local Ollama/custom endpoint, or sets a custom `webhookUrl` does the extension request per-origin permission (`parsed.origin + '/*'`) via `chrome.permissions.request` on an explicit user gesture.
+  - **YouTube (`www.youtube.com`)**: Read-only same-origin fetches for captions (`get_panel` and fallbacks), chapters, public comments, public channel RSS feeds (`youtube.com/feeds/videos.xml`, zero YouTube API key), and public `/playlist` HTML parsing (for Grid View playlist import).
+  - **Local `obsidian://` Export & First-Install Welcome Page**: One-click Obsidian export uses the local `obsidian://` URI scheme (zero network requests, zero extra permissions). Fresh installs (`reason === 'install'`) open the bundled local `welcome.html` once with zero network calls.
+  - **Optional Single-Origin Host Permissions (`optional_host_permissions`: `https://*/*`, `http://localhost/*`, `http://127.0.0.1/*`)**: Zero third-party or localhost origins are granted by default. Only when a user selects a non-MiniMax AI/ASR provider, configures a local Ollama/custom endpoint, sets a custom `webhookUrl`, or clicks Push/Pull for optional GitHub Secret Gist cloud sync (`https://api.github.com/*`) does the extension request per-origin permission (`parsed.origin + '/*'`) via `chrome.permissions.request` on an explicit user gesture. GitHub Secret Gist sync supports optional AES-256-GCM end-to-end encryption; API keys are never transmitted unencrypted, and the GitHub token is stored exclusively in `chrome.storage.local` and never logged.
   - **Grid View**: Completely decoupled from AI summarization — makes zero AI API calls.
 - **Context Menus & Keyboard Shortcut (`contextMenus` / `commands`)**: `contextMenus` (zero install warning) solely adds right-click menu entries on YouTube links/watch pages and the extension action button to append video IDs into local `chrome.storage.local` (`gridWall`) or open/focus the local Grid View tab — with zero external network calls and zero browsing tracking. `commands` declares the local `Alt+Shift+G` shortcut to open or focus Grid View.
 - **Scoped DNR Referer Justification (`declarativeNetRequestWithHostAccess`)**: Used exclusively to set the `Referer` header to `https://<extension-id>.tubesummary.local/` on `sub_frame` requests to `youtube.com` strictly scoped to `initiatorDomains: [chrome.runtime.id]`. This resolves YouTube embed error 152/153 inside the extension's Grid View page and does not affect any other websites or tabs.
-- **User Control & Deletion**: Users can clear summary caches, delete ASR transcripts, remove individual library items, disconnect OpenRouter, clear Grid View playlists, revoke optional host permissions, or uninstall the extension to erase all local data immediately.
+- **User Control & Deletion**: Users can clear summary caches, delete ASR transcripts, remove individual library items, disconnect OpenRouter, clear Grid View playlists, delete GitHub sync tokens, revoke optional host permissions, or uninstall the extension to erase all local data immediately.
